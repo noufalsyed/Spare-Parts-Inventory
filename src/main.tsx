@@ -1,3 +1,4 @@
+import UserList from "./components/UserList";
 import { Button } from "./components/ui/button";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -561,7 +562,11 @@ function Workspace({ user }) {
               }}
             />
           )}
-          <fieldset disabled={busy} key={page}>
+          <fieldset
+            className={page === "Users" ? "accounts-page" : undefined}
+            disabled={busy}
+            key={page}
+          >
             {filteredPages.includes(page) && (
               <details className="controls">
                 <summary>Filters & dates</summary>
@@ -715,7 +720,13 @@ function Workspace({ user }) {
             )}
             {forms[page] && (
               <section key={edit.id || "new"}>
-                <h3>{edit.id ? "Update record" : "Enter details"}</h3>
+                <h3>
+                  {page === "Users"
+                    ? "Create store account"
+                    : edit.id
+                      ? "Update record"
+                      : "Enter details"}
+                </h3>
                 {forms[page].includes("part") &&
                   !["Product", "Edit"].includes(page) &&
                   picker}
@@ -724,7 +735,11 @@ function Workspace({ user }) {
                     {forms[page].split(" ").map(field)}
                   </div>
                   <Button>
-                    {page === "Propose" ? "Send for approval" : "Save"}
+                    {page === "Users"
+                      ? "Create account"
+                      : page === "Propose"
+                        ? "Send for approval"
+                        : "Save"}
                   </Button>
                 </form>
               </section>
@@ -928,38 +943,14 @@ function Workspace({ user }) {
               </>
             )}
             {page === "Audit" && table([...logs].reverse())}
-            {page === "Users" &&
-              table(
-                profiles.map((p) => ({
-                  ...p,
-                  last_login: users.find((u) => u.id === p.id)?.last_sign_in_at,
-                })),
-                (r) =>
-                  r.role === "store" && (
-                    <div className="bar">
-                      <Button
-                        onClick={() =>
-                          accounts({ id: r.id, active: !r.active })
-                            .then(refresh)
-                            .catch((e) => M(e.message))
-                        }
-                      >
-                        {r.active ? "Disable" : "Enable"}
-                      </Button>
-                      <Button
-                        onClick={() => {
-                          const password = prompt("New temporary password");
-                          if (password)
-                            accounts({ id: r.id, password })
-                              .then(() => M("Password reset"))
-                              .catch((e) => M(e.message));
-                        }}
-                      >
-                        Reset
-                      </Button>
-                    </div>
-                  ),
-              )}
+            {page === "Users" && (
+              <UserList
+                profiles={profiles}
+                users={users}
+                refresh={refresh}
+                message={M}
+              />
+            )}
             {page === "Backup" && (
               <section>
                 <h3>Application export</h3>

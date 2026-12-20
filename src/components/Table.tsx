@@ -26,6 +26,7 @@ export default function Table({
   actions,
   title = "Records",
   download = true,
+  directory = false,
 }: any) {
   const [page, P] = useState(0),
     [sort, S] = useState(""),
@@ -45,13 +46,13 @@ export default function Table({
   const start =
     Math.min(page, Math.max(0, Math.ceil(filtered.length / 25) - 1)) * 25;
   return (
-    <section>
+    <section className={directory ? "user-list" : undefined}>
       <div className="bar controls">
         <h3>
           {title} · {filtered.length}
         </h3>
         <input
-          placeholder="Filter rows"
+          placeholder={directory ? "Search users" : "Filter rows"}
           value={query}
           onChange={(e) => {
             Q(e.target.value);
@@ -90,7 +91,7 @@ export default function Table({
         <table>
           <thead>
             <tr>
-              {actions && <th />}
+              {actions && !directory && <th />}
               {cols.map((k) => (
                 <th
                   key={k}
@@ -103,6 +104,7 @@ export default function Table({
                   {sort === k ? (desc ? " ↓" : " ↑") : ""}
                 </th>
               ))}
+              {directory && actions && <th className="controls">Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -111,34 +113,47 @@ export default function Table({
                 key={i}
                 className={i < start || i >= start + 25 ? "paper" : ""}
               >
-                {actions && <td>{actions(r)}</td>}
+                {actions && !directory && <td>{actions(r)}</td>}
                 {cols.map((k) => (
-                  <td key={k}>
+                  <td key={k} data-label={k}>
                     <span
-                      className={k === "availability" ? r[k].split(" ")[0] : ""}
+                      className={
+                        directory && k === "Status"
+                          ? "account-status " + r[k]
+                          : k === "availability"
+                            ? r[k].split(" ")[0]
+                            : ""
+                      }
                     >
                       {show(r[k])}
                     </span>
                   </td>
                 ))}
+                {directory && actions && (
+                  <td className="controls" data-label="Actions">
+                    {actions(r)}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {!filtered.length && <p>No records to display.</p>}
-      <div className="bar controls">
-        <button disabled={!start} onClick={() => P(start / 25 - 1)}>
-          Previous
-        </button>
-        {start / 25 + 1}
-        <button
-          disabled={start + 25 >= filtered.length}
-          onClick={() => P(start / 25 + 1)}
-        >
-          Next
-        </button>
-      </div>
+      {(!directory || filtered.length > 25) && (
+        <div className="bar controls">
+          <button disabled={!start} onClick={() => P(start / 25 - 1)}>
+            Previous
+          </button>
+          {start / 25 + 1}
+          <button
+            disabled={start + 25 >= filtered.length}
+            onClick={() => P(start / 25 + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
     </section>
   );
 }
