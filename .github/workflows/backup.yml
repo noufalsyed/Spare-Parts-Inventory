@@ -1,0 +1,30 @@
+name: Private encrypted backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 20 * * *'
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.event.repository.private && vars.ENABLE_BACKUPS == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node scripts/recovery.mjs backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - run: |
+          test -n "$BACKUP_PASSWORD"
+          printf '%s' "$BACKUP_PASSWORD" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output workshop.gpg backups/*.backup
+        env:
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workshop-${{ github.run_id }}
+          path: workshop.gpg
+          retention-days: 14

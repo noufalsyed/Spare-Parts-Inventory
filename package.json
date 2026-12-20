@@ -1,0 +1,40 @@
+{
+  "name": "stock-inventory",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.mjs",
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "lint": "eslint src scripts netlify test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@e965/xlsx": "^0.20.3",
+    "@electric-sql/pglite": "^0.6.3",
+    "@supabase/supabase-js": "^2.120.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@zxing/browser": "^0.2.1",
+    "lucide-react": "^1.94.0",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.3",
+    "qrcode.react": "^4.2.0",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "typescript-eslint": "^8.76.0"
+  }
+}

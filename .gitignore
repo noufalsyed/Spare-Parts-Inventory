@@ -1,0 +1,12 @@
+.env*
+!.env.example
+.cache/
+node_modules/
+dist/
+backups/
+*.xls*
+*.csv
+*.dump
+*.backup
+.netlify/
+*.log
