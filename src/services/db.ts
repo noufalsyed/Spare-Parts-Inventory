@@ -2,7 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 const env = import.meta.env;
 export const db =
   env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY
-    ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY)
+    ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, {
+      auth: { lock: async (_name, _timeout, fn) => fn() },
+    })
     : null;
 export const today = () =>
   new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Riyadh" });
