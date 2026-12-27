@@ -118,11 +118,28 @@ function Workspace({ user }) {
     const n = ++generation.current;
     try {
       const rows = await Promise.all(tables.map(read)),
-        d = Object.fromEntries(tables.map((k, i) => [k, rows[i]])),
-        me = d.profiles.find((p) => p.id === user.id);
+        d = Object.fromEntries(tables.map((k, i) => [k, rows[i]]));
+      let me = (d.profiles || []).find(
+        (p) => p && String(p.id).toLowerCase() === String(user.id).toLowerCase(),
+      );
+      if (!me) {
+        const { data: own } = await db
+          .from("profiles")
+          .select("*")
+          .eq("id", user.id)
+          .maybeSingle();
+        me = own || undefined;
+        if (me) d.profiles = [...(d.profiles || []), me];
+      }
       if (n !== generation.current) return;
+      if (!me) {
+        M(
+          "Profile not found for this account. Ask admin to check the user profile in Supabase.",
+        );
+        return;
+      }
       if (
-        !me?.active ||
+        !me.active ||
         (sessionStorage.portal && sessionStorage.portal !== me.role)
       ) {
         alert("Account disabled or wrong portal");
@@ -220,7 +237,7 @@ function Workspace({ user }) {
       window.scrollTo(0, 0);
     }
   }
-  if (!data)
+  if (!data || !data.me)
     return (
       <section>
         {msg || "Loading inventory…"}{" "}
@@ -228,8 +245,11 @@ function Workspace({ user }) {
       </section>
     );
   const { me, directory, profiles, settings } = data,
-    admin = me.role === "admin",
-    config = settings[0];
+    admin = me?.role === "admin",
+    config = settings?.[0] ?? {
+      company: "Jubail Workshop",
+      heading: "Spare parts inventory",
+    };
   const { inventory, events, join, orders } = derive(data);
   const active = inventory.filter((p) => p.active),
     alerts = active.filter((p) =>
