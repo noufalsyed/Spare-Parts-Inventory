@@ -71,7 +71,7 @@ function Workspace({ user }) {
     [page, P] = useState("Dashboard"),
     [msg, M] = useState(""),
     [busy, B] = useState(false),
-    [collapsed, C] = useState(innerWidth < 800),
+    [collapsed, C] = useState(innerWidth <= 900),
     [search, Q] = useState(""),
     [scan, Camera] = useState(false),
     [cart, Cart] = useState<any[]>([]),
@@ -124,6 +124,12 @@ function Workspace({ user }) {
       clearInterval(poll);
       db.removeChannel(channel);
     };
+  }, []);
+  useEffect(() => {
+    const mq = matchMedia("(max-width: 900px)"),
+      sync = () => C(mq.matches);
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
   useEffect(() => {
     if (page === "Audit")
@@ -537,6 +543,7 @@ function Workspace({ user }) {
             onClick={() => {
               go(n);
               if (n === "Settings") E(config);
+              if (innerWidth <= 900) C(true);
             }}
           >
             {titles[n] || n}

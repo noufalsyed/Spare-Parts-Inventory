@@ -362,3 +362,208 @@ p {
     overflow: visible;
   }
 }
+
+/* Responsive layout: desktop, tablet and mobile */
+@media screen {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+  video {
+    width: 100%;
+    max-height: 70dvh;
+    background: #0b2036;
+    border-radius: 12px;
+  }
+  .content {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 32px 56px;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    padding: 12px 32px;
+  }
+  header b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 180px;
+  }
+  aside button {
+    min-height: 44px;
+    text-align: left;
+  }
+  .scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    border: 1px solid #e7eef3;
+    border-radius: 10px;
+  }
+  .popup {
+    max-width: min(320px, 90vw);
+  }
+  .bar > input {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .login form button {
+    width: 100%;
+  }
+  .login .bar button {
+    flex: 1;
+  }
+}
+@media screen and (max-width: 1100px) {
+  aside {
+    width: 212px;
+  }
+  main {
+    margin-left: 212px;
+  }
+  .collapsed main {
+    margin: 0;
+  }
+  .content {
+    padding: 18px 22px 50px;
+  }
+  header {
+    padding: 12px 22px;
+  }
+  .charts {
+    grid-template-columns: 1fr;
+  }
+}
+@media screen and (max-width: 900px) {
+  main,
+  .collapsed main {
+    margin: 0;
+  }
+  aside {
+    width: min(300px, 86vw);
+    top: 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 0 0 0 100vmax #091f3550;
+    clip-path: none;
+  }
+  header {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  header input {
+    min-width: 0;
+    font-size: 16px;
+  }
+  .content {
+    padding: 14px 14px calc(44px + env(safe-area-inset-bottom));
+  }
+  input,
+  select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  button {
+    min-height: 44px;
+  }
+  td button {
+    min-height: 38px;
+  }
+  .modal-backdrop {
+    padding: 10px;
+    place-items: start center;
+  }
+  .modal {
+    width: 100%;
+    max-height: calc(100dvh - 20px);
+  }
+}
+@media screen and (max-width: 640px) {
+  h1 {
+    font-size: 22px;
+  }
+  .login {
+    padding: 16px;
+  }
+  .login section {
+    width: 100%;
+    padding: 28px 22px;
+  }
+  header b {
+    display: none;
+  }
+  header .soft {
+    padding: 10px;
+    flex: none;
+  }
+  section,
+  article {
+    padding: 14px;
+    border-radius: 12px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metrics article {
+    padding: 12px;
+  }
+  strong {
+    font-size: 20px;
+    overflow-wrap: anywhere;
+  }
+  .form {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+  .bar {
+    gap: 8px;
+  }
+  .bar > button {
+    flex: 1 1 auto;
+  }
+  .bar > h3 {
+    flex: 1 1 100%;
+  }
+  .scroll {
+    max-height: 65dvh;
+  }
+  table {
+    font-size: 12px;
+  }
+  th,
+  td {
+    padding: 9px 10px;
+    max-width: 220px;
+  }
+  .modal .bar button {
+    flex: 1;
+  }
+}
+@media screen and (max-width: 380px) {
+  .metrics,
+  .details-grid {
+    grid-template-columns: 1fr;
+  }
+  .content {
+    padding-inline: 10px;
+  }
+}
