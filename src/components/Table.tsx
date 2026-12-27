@@ -121,7 +121,7 @@ export default function Table({
                         directory && k === "Status"
                           ? "account-status " + r[k]
                           : k === "availability"
-                            ? r[k].split(" ")[0]
+                            ? String(r[k] ?? "").split(" ")[0]
                             : ""
                       }
                     >
