@@ -8,7 +8,6 @@ alter table public.requests add column if not exists batch uuid references publi
 alter table public.reconciliation add column if not exists batch uuid references public.batches;
 alter table public.reconciliation add column if not exists previous numeric;
 alter table public.reconciliation add column if not exists current_qty numeric;
-alter table public.periods alter column id set default gen_random_uuid();
 create unique index if not exists periods_month_key on public.periods(month);
 drop function if exists public.post(text,text,jsonb,jsonb);
 commit;
