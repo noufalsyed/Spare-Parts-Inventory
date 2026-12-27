@@ -113,11 +113,22 @@ function Workspace({ user }) {
     [kind, K] = useState("Return"),
     [view, View] = useState<any>(null);
   const lock = useRef(false),
+    refreshing = useRef(false),
     generation = useRef(0);
   async function refresh() {
+    if (refreshing.current) return;
+    refreshing.current = true;
     const n = ++generation.current;
     try {
-      const settled = await Promise.allSettled(tables.map(read));
+      const settled = await Promise.race([
+        Promise.allSettled(tables.map(read)),
+        new Promise((_, reject) =>
+          setTimeout(
+            () => reject(Error("Data load timed out after 25s. Tap Retry.")),
+            25000,
+          ),
+        ),
+      ]);
       const d: any = {},
         failed: string[] = [];
       tables.forEach((k, i) => {
@@ -171,6 +182,8 @@ function Workspace({ user }) {
       M(failed.length ? "Some data could not load: " + failed.join(" · ") : "");
     } catch (e) {
       M(e.message);
+    } finally {
+      refreshing.current = false;
     }
   }
   useEffect(() => {
