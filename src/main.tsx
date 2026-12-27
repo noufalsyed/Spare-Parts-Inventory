@@ -12,6 +12,32 @@ import Import from "./pages/Import";
 import Scan from "./components/Scan";
 import "./style.css";
 const root = createRoot(document.getElementById("root"));
+class Boundary extends React.Component<any, any> {
+  state = { error: "" };
+  static getDerivedStateFromError(e) {
+    return { error: e?.message || String(e) };
+  }
+  render() {
+    if (this.state.error)
+      return (
+        <section style={{ margin: 24 }}>
+          <h1>Something went wrong</h1>
+          <p role="alert">{this.state.error}</p>
+          <Button onClick={() => location.reload()}>Reload</Button>{" "}
+          <Button
+            className="soft"
+            onClick={async () => {
+              await db?.auth.signOut();
+              location.reload();
+            }}
+          >
+            Sign out
+          </Button>
+        </section>
+      );
+    return this.props.children;
+  }
+}
 const values = (e) => Object.fromEntries(new FormData(e.currentTarget));
 function App() {
   const [session, S] = useState<any>(),
@@ -1136,7 +1162,9 @@ function Workspace({ user }) {
 }
 root.render(
   db ? (
-    <App />
+    <Boundary>
+      <App />
+    </Boundary>
   ) : (
     <section>
       <h1>Jubail Workshop</h1>Configure Supabase using README.md and restart the
