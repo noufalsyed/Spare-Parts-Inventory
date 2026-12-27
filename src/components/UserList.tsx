@@ -24,8 +24,8 @@ export default function UserList({ profiles, users, refresh, message }: any) {
     "Full name": p.full_name,
     Username: p.username,
     "Employee ID": p.employee,
-    Role: p.role === "admin" ? "Admin" : "Store person",
-    Status: p.active ? "Active" : "Disabled",
+    Role: p?.role === "admin" ? "Admin" : "Store person",
+    Status: p?.active ? "Active" : "Disabled",
     Created: dateLabel(p.created).slice(0, 10),
     "Last login": dateLabel(users.find((u) => u.id === p.id)?.last_sign_in_at),
   }));
@@ -51,14 +51,14 @@ export default function UserList({ profiles, users, refresh, message }: any) {
         rows={rows}
         actions={(row) => {
           const p = byName.get(row.Username);
-          if (p.role !== "store")
+          if (p?.role !== "store")
             return <span className="protected-user">—</span>;
-          const action = p.active ? "Disable" : "Enable";
+          const action = p?.active ? "Disable" : "Enable";
           return (
             <div className="account-actions">
               <button
                 disabled={pending}
-                className={p.active ? "deactivate" : ""}
+                className={p?.active ? "deactivate" : ""}
                 onClick={() => {
                   if (confirm(action + " account " + p.username + "?"))
                     change({ id: p.id, active: !p.active }, "Account updated");
