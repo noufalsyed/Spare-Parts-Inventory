@@ -45,7 +45,7 @@ export default function Dashboard({ parts, events, data, admin, orders }: any) {
           "D365 differences": parts.filter((p) => p.difference).length,
           "No rack": parts.filter((p) => !p.rack).length,
           "Active staff": data.profiles.filter(
-            (p) => p.active && p.role === "store",
+            (p) => p?.active && p?.role === "store",
           ).length,
         }
       : {}),
