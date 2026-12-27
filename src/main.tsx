@@ -117,24 +117,47 @@ function Workspace({ user }) {
   async function refresh() {
     const n = ++generation.current;
     try {
-      const rows = await Promise.all(tables.map(read)),
-        d = Object.fromEntries(tables.map((k, i) => [k, rows[i]]));
+      const settled = await Promise.allSettled(tables.map(read));
+      const d: any = {},
+        failed: string[] = [];
+      tables.forEach((k, i) => {
+        const r = settled[i];
+        if (r.status === "fulfilled") d[k] = r.value || [];
+        else {
+          d[k] = [];
+          failed.push(r.reason?.message || k + " failed to load");
+        }
+      });
       let me = (d.profiles || []).find(
         (p) => p && String(p.id).toLowerCase() === String(user.id).toLowerCase(),
       );
       if (!me) {
-        const { data: own } = await db
-          .from("profiles")
-          .select("*")
-          .eq("id", user.id)
-          .maybeSingle();
-        me = own || undefined;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
+        try {
+          const { data: own, error } = await db
+            .from("profiles")
+            .select("*")
+            .eq("id", user.id)
+            .abortSignal(controller.signal)
+            .maybeSingle();
+          if (error) failed.push("profiles: " + error.message);
+          me = own || undefined;
+        } catch (e) {
+          failed.push(
+            "profiles: " +
+              (controller.signal.aborted ? "timed out after 15s" : e.message),
+          );
+        } finally {
+          clearTimeout(timer);
+        }
         if (me) d.profiles = [...(d.profiles || []), me];
       }
-      if (n !== generation.current) return;
+      if (n < generation.current - 2) return;
       if (!me) {
         M(
-          "Profile not found for this account. Ask admin to check the user profile in Supabase.",
+          "Profile not found for this account. " +
+            (failed.length ? failed.join(" · ") : "Ask admin to check the user profile in Supabase."),
         );
         return;
       }
@@ -147,6 +170,7 @@ function Workspace({ user }) {
         return;
       }
       Set({ ...d, me });
+      M(failed.length ? "Some data could not load: " + failed.join(" · ") : "");
     } catch (e) {
       M(e.message);
     }
@@ -241,7 +265,10 @@ function Workspace({ user }) {
     return (
       <section>
         {msg || "Loading inventory…"}{" "}
-        <Button onClick={() => db.auth.signOut()}>Sign out</Button>
+        <Button onClick={() => refresh()}>Retry</Button>{" "}
+        <Button className="soft" onClick={() => db.auth.signOut()}>
+          Sign out
+        </Button>
       </section>
     );
   const { me, directory, profiles, settings } = data,
