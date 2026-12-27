@@ -53,7 +53,7 @@ export default function Dashboard({ parts, events, data, admin, orders }: any) {
   const charts = {
     "Monthly movements": monthly,
     "Daily consumption": group(issues, "day").sort((a, b) =>
-      a.name.localeCompare(b.name),
+      String(a.name ?? "").localeCompare(String(b.name ?? "")),
     ),
     "Stock by brand": group(parts, "brand", "stock"),
     "Site consumption": group(issues, "site"),
@@ -74,7 +74,7 @@ export default function Dashboard({ parts, events, data, admin, orders }: any) {
         {Object.entries(stats).map(([key, v]) => (
           <article key={key}>
             {key}
-            <strong>{v.toLocaleString()}</strong>
+            <strong>{Number(v ?? 0).toLocaleString()}</strong>
           </article>
         ))}
       </div>
