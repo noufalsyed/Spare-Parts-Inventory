@@ -9,20 +9,33 @@ export const today = () =>
 export async function read(name: string) {
   let all: any[] = [];
   for (;;) {
-    const { data, error } = await db
-      .from(name)
-      .select("*")
-      .order(
-        ["balances", "originals"].includes(name)
-          ? "product"
-          : name === "periods"
-            ? "month"
-            : "id",
-      )
-      .range(all.length, all.length + 499);
-    if (error) throw error;
-    all.push(...data);
-    if (data.length < 500) return all;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    let result;
+    try {
+      result = await db
+        .from(name)
+        .select("*")
+        .order(
+          ["balances", "originals"].includes(name)
+            ? "product"
+            : name === "periods"
+              ? "month"
+              : "id",
+        )
+        .range(all.length, all.length + 499)
+        .abortSignal(controller.signal);
+    } catch (e) {
+      throw Error(
+        name + ": " + (controller.signal.aborted ? "timed out after 15s" : e.message),
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    const { data, error } = result;
+    if (error) throw Error(name + ": " + error.message);
+    all.push(...(data || []));
+    if (!data || data.length < 500) return all;
   }
 }
 export const tables =
