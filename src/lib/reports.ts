@@ -120,10 +120,10 @@ export function derive(data) {
   const events = ledger
     .map((l) => ({
       ...join(l),
-      month: l.day.slice(0, 7),
-      year: l.day.slice(0, 4),
+      month: String(l.day ?? "").slice(0, 7),
+      year: String(l.day ?? "").slice(0, 4),
     }))
-    .sort((a, b) => b.created.localeCompare(a.created));
+    .sort((a, b) => String(b.created ?? "").localeCompare(String(a.created ?? "")));
   return {
     inventory,
     events,
