@@ -2,7 +2,7 @@ import UserList from "./components/UserList";
 import { Button } from "./components/ui/button";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { Boxes, Menu, ScanLine, Bell, LogOut, Search } from "lucide-react";
+import { Boxes, Menu, ScanLine, Bell, LogOut, Search, Eye, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { db, today, tables, read, accounts } from "./services/db";
 import { derive, group, period } from "./lib/reports";
@@ -84,7 +84,8 @@ function Workspace({ user }) {
     [size, Z] = useState(65),
     [logs, L] = useState([]),
     [users, U] = useState([]),
-    [kind, K] = useState("Return");
+    [kind, K] = useState("Return"),
+    [view, View] = useState<any>(null);
   const lock = useRef(false),
     generation = useRef(0);
   async function refresh() {
@@ -141,6 +142,7 @@ function Workspace({ user }) {
     F({});
     M("");
     V(null);
+    View(null);
     W("");
     Pick("");
     if (innerWidth < 800) C(true);
@@ -224,6 +226,7 @@ function Workspace({ user }) {
         "Rack",
         "Labels",
         "Reports",
+        "History",
         "Import",
         "Users",
         "Audit",
@@ -248,6 +251,7 @@ function Workspace({ user }) {
     Brand: "Brands",
     Users: "User management",
     Backup: "Backup & recovery",
+    History: admin ? "Stock out history" : "History",
   };
   const options = (k) =>
     directory.filter((d) => d.active && d.kind === k).map((d) => d.name);
@@ -273,15 +277,29 @@ function Workspace({ user }) {
   );
   const issues = moves.filter((m) => m.kind === "Issue"),
     selected = orders.filter((r) => parts.some((p) => r.product === p.id));
+  // Empty optional issue fields read "Not provided" on screen, in Excel
+  // exports and in printable reports (the table rows feed all three).
+  const displayMove = (m) =>
+    m.kind === "Issue"
+      ? {
+          ...m,
+          site: m.site || "Not provided",
+          job: m.job || "Not provided",
+          remarks: m.remarks || "Not provided",
+          issue_remarks: m.issue_remarks || "Not provided",
+          rack: m.rack || "Not provided",
+          brand: m.brand || "Not provided",
+        }
+      : m;
   const reports = {
     Period: period(parts, events, from, to),
     Inventory: parts,
     Original: data.originals
       .filter((o) => parts.some((p) => p.id === o.product))
       .map((o) => o.source),
-    Ledger: moves,
+    Ledger: moves.map(displayMove),
     Receipts: moves.filter((l) => l.kind === "Receive"),
-    Issues: issues,
+    Issues: issues.map(displayMove),
     Monthly: group(issues, "month"),
     Annual: group(issues, "year"),
     Sites: group(issues, "site"),
@@ -304,6 +322,8 @@ function Workspace({ user }) {
     part: "Part number",
     qty: "Quantity",
     job: "Job ref / SRN#",
+    site: "Site name",
+    remarks: "Remarks",
     day: "Effective date",
     original: "Original issue UUID",
     request: "Request UUID",
@@ -350,6 +370,7 @@ function Workspace({ user }) {
       <label key={key}>
         {labels[key] || key}
         {!optional && " *"}
+        {optional && " (optional)"}
         {key === "part" && !["Product", "Edit"].includes(page) ? (
           <>
             <input
@@ -476,6 +497,25 @@ function Workspace({ user }) {
   const table = (rows, actions?, title = page) => (
     <Table key={title} {...{ rows, actions, title, download: admin }} />
   );
+  const viewAction = (r) =>
+    r.kind === "Issue" ? (
+      <Button
+        type="button"
+        className="soft"
+        aria-label={"View stock out transaction " + r.batch}
+        onClick={() => View(r.batch)}
+      >
+        <Eye size={16} /> View
+      </Button>
+    ) : null;
+  const viewItems = view
+    ? events.filter((e) => e.batch === view && e.kind === "Issue")
+    : [];
+  const viewHead = viewItems[0];
+  const provided = (v) =>
+    v === null || v === undefined || String(v).trim() === ""
+      ? "Not provided"
+      : v;
   const filteredPages = [
     "Inventory",
     "Dashboard",
@@ -589,7 +629,12 @@ function Workspace({ user }) {
                     ],
                     ...(["Dashboard", "History", "Reports"].includes(page)
                       ? {
-                          site: options("Site"),
+                          site: Array.from(
+                            new Set([
+                              ...options("Site"),
+                              ...events.map((e) => e.site).filter(Boolean),
+                            ]),
+                          ),
                           username: profiles.map((p) => p.username),
                         }
                       : {}),
@@ -751,29 +796,27 @@ function Workspace({ user }) {
                   {table(
                     events
                       .filter((r) => r.batch === voucher)
-                      .map(
-                        ({
-                          day,
-                          part,
-                          item,
-                          qty,
-                          site,
-                          job,
-                          username,
-                          prior,
-                          closing,
-                        }) => ({
-                          day,
-                          part,
-                          item,
-                          qty,
-                          site,
-                          job,
-                          username,
-                          prior,
-                          closing,
-                        }),
-                      ),
+                      .map((r) => {
+                        const m = displayMove(r);
+                        return {
+                          transaction_id: m.transaction_id,
+                          created: m.created,
+                          day: m.day,
+                          part: m.part,
+                          item: m.item,
+                          brand: m.brand,
+                          rack: m.rack,
+                          qty: m.qty,
+                          site: m.site,
+                          job: m.job,
+                          remarks: m.remarks,
+                          issue_remarks: m.issue_remarks,
+                          store_person: m.store_person,
+                          username: m.username,
+                          prior: m.prior,
+                          closing: m.closing,
+                        };
+                      }),
                     undefined,
                     "Issued parts",
                   )}
@@ -818,14 +861,15 @@ function Workspace({ user }) {
                           }}
                         >
                           <div className="form">
-                            {["site", "job"].map(field)}
+                            {["site?", "job?", "remarks?"].map(field)}
                           </div>
                           <Button>Review issue</Button>
                         </form>
                         {review && (
                           <>
                             <h3>
-                              {review.site} · {review.job}
+                              {provided(review.site)} · {provided(review.job)}
+                              {review.remarks ? " · " + review.remarks : ""}
                             </h3>
                             <div className="bar">
                               <Button onClick={() => V(null)}>Back</Button>
@@ -842,7 +886,11 @@ function Workspace({ user }) {
                   )}
                 </>
               ))}
-            {page === "History" && table(moves)}
+            {page === "History" &&
+              table(
+                (admin ? issues : moves).map(displayMove),
+                admin ? viewAction : undefined,
+              )}
             {page === "Alerts" &&
               table(parts.filter((p) => alerts.includes(p)))}
             {["Site", "Rack", "Brand"].includes(page) &&
@@ -908,7 +956,13 @@ function Workspace({ user }) {
                   Period balances include all sites and operators. D365 and
                   pending requests show current values.
                 </p>
-                {table(reports[report], undefined, report)}
+                {table(
+                  reports[report],
+                  admin && ["Issues", "Ledger"].includes(report)
+                    ? viewAction
+                    : undefined,
+                  report,
+                )}
               </>
             )}
             {page === "Labels" && (
@@ -977,6 +1031,98 @@ function Workspace({ user }) {
             )}
           </fieldset>
         </div>
+        {viewHead && (
+          <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Stock out transaction details"
+            onClick={() => View(null)}
+          >
+            <section className="modal" onClick={(e) => e.stopPropagation()}>
+              <div className="bar">
+                <h3>Stock out details</h3>
+                <Button
+                  type="button"
+                  className="soft"
+                  onClick={() => print()}
+                >
+                  Print
+                </Button>
+                <Button
+                  type="button"
+                  className="soft"
+                  aria-label="Close details"
+                  onClick={() => View(null)}
+                >
+                  <X size={16} /> Close
+                </Button>
+              </div>
+              <div className="details-grid">
+                <p>
+                  <small>Transaction ID</small>
+                  {viewHead.batch}
+                </p>
+                <p>
+                  <small>Date and time</small>
+                  {viewHead.created
+                    ? new Date(viewHead.created).toLocaleString()
+                    : provided(viewHead.day)}
+                </p>
+                <p>
+                  <small>Store person</small>
+                  {provided(viewHead.store_person)}
+                </p>
+                <p>
+                  <small>Username</small>
+                  {provided(viewHead.username)}
+                </p>
+                <p>
+                  <small>Site name</small>
+                  {provided(viewHead.site)}
+                </p>
+                <p>
+                  <small>Job ref / SRN#</small>
+                  {provided(viewHead.job)}
+                </p>
+                <p>
+                  <small>Remarks</small>
+                  {provided(viewHead.issue_remarks)}
+                </p>
+              </div>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Part number</th>
+                      <th>Item name</th>
+                      <th>Brand</th>
+                      <th>Rack location</th>
+                      <th>Quantity issued</th>
+                      <th>Remarks</th>
+                      <th>Stock before issue</th>
+                      <th>Stock after issue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {viewItems.map((m) => (
+                      <tr key={m.id}>
+                        <td>{provided(m.part)}</td>
+                        <td>{provided(m.item)}</td>
+                        <td>{provided(m.brand)}</td>
+                        <td>{provided(m.rack)}</td>
+                        <td>{m.qty}</td>
+                        <td>{provided(m.remarks)}</td>
+                        <td>{provided(m.prior)}</td>
+                        <td>{provided(m.closing)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        )}
       </main>
     </div>
   );

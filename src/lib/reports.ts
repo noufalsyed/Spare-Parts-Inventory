@@ -47,10 +47,15 @@ export function derive(data) {
     const h = batch[r.batch];
     return {
       ...r,
+      transaction_id: r.batch,
       username: people[h?.actor]?.username,
+      store_person: people[h?.actor]?.full_name,
       created: h?.created,
-      site: names[h?.site]?.name,
-      job: h?.job,
+      // Exact free-text site entered at issue time wins; legacy rows fall
+      // back to the linked site-master name. No master record is required.
+      site: h?.site_name ?? names[h?.site]?.name ?? null,
+      job: h?.job ?? null,
+      issue_remarks: h?.remarks ?? null,
     };
   };
   const inventory = products.map((p) => {
@@ -108,7 +113,9 @@ export function derive(data) {
     part: indexed[r.product]?.part,
     item: indexed[r.product]?.item,
     brand: indexed[r.product]?.brand,
+    rack: indexed[r.product]?.rack,
     ...enrich(r),
+    remarks: r.details?.remarks ?? null,
   });
   const events = ledger
     .map((l) => ({

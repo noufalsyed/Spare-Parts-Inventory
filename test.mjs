@@ -8,6 +8,9 @@ const bootstrap = `create role anon;create role authenticated;create schema auth
 await db.exec(bootstrap);
 await db.exec(readFileSync("supabase/migrations/001.sql", "utf8"));
 await db.exec(
+  readFileSync("supabase/migrations/002_optional_issue_details.sql", "utf8"),
+);
+await db.exec(
   `insert into profiles(id,username,full_name,employee,role) values('${admin}','a','a','1','admin'),('${staff}' ,'s','s','2','store');set role authenticated;`,
 );
 const post = (op, x, id = crypto.randomUUID()) =>
@@ -78,6 +81,9 @@ assert.throws(() => validate({ ...file, checksum: "wrong" }));
 const fresh = new PGlite();
 await fresh.exec(bootstrap);
 await fresh.exec(readFileSync("supabase/migrations/001.sql", "utf8"));
+await fresh.exec(
+  readFileSync("supabase/migrations/002_optional_issue_details.sql", "utf8"),
+);
 await restore(fresh, file);
 assert.equal(
   Number((await fresh.query("select stock from balances")).rows[0].stock),
@@ -85,6 +91,83 @@ assert.equal(
 );
 await assert.rejects(restore(fresh, file), /fresh/);
 await fresh.close();
+// Optional site / job / remarks: no site-master record is required, empty
+// values store as null, entered values are stored exactly, and stock is
+// still deducted automatically. Re-running 002 must be harmless.
+await db.exec(
+  readFileSync("supabase/migrations/002_optional_issue_details.sql", "utf8"),
+);
+await db.exec("set role authenticated;set app.uid='" + staff + "'");
+const issue = async (lines, info) => {
+  const id = crypto.randomUUID();
+  await db.query("select post($1,$2,$3,$4)", [
+    id,
+    "Issue",
+    JSON.stringify(lines),
+    JSON.stringify(info),
+  ]);
+  return id;
+};
+const batchRow = async (id) =>
+  (
+    await db.query(
+      "select site,site_name,job,remarks from batches where id=$1",
+      [id],
+    )
+  ).rows[0];
+const emptyIssue = await issue([{ part, qty: 1, remarks: "line note" }], {});
+assert.equal(await stock(), 3);
+let row = await batchRow(emptyIssue);
+assert.deepEqual(
+  [row.site, row.site_name, row.job, row.remarks],
+  [null, null, null, null],
+);
+const manualIssue = await issue([{ part, qty: 1 }], {
+  site: "  Manual Site X  ",
+  job: "SRN-999",
+  remarks: "urgent job",
+});
+assert.equal(await stock(), 2);
+row = await batchRow(manualIssue);
+assert.equal(row.site, null);
+assert.equal(row.site_name, "  Manual Site X  ");
+assert.equal(row.job, "SRN-999");
+assert.equal(row.remarks, "urgent job");
+await db.exec("set app.uid='" + admin + "'");
+await post("Product", {
+  part: "002",
+  brand: "Test",
+  item: "Second test part",
+  unit: "pcs",
+  qty: 10,
+});
+const multi = crypto.randomUUID();
+await db.query("select post($1,$2,$3,$4)", [
+  multi,
+  "Issue",
+  JSON.stringify([
+    { part, qty: 1 },
+    { part: "002", qty: 2, remarks: "second line" },
+  ]),
+  JSON.stringify({ site: "", job: "", remarks: "" }),
+]);
+assert.equal(await stock(), 1);
+const lines = (
+  await db.query(
+    "select qty,prior,closing,details->>'remarks' as remarks from ledger where batch=$1 order by qty",
+    [multi],
+  )
+).rows;
+assert.equal(lines.length, 2);
+assert.deepEqual(
+  lines.map((l) => [Number(l.qty), Number(l.prior), Number(l.closing)]),
+  [
+    [1, 2, 1],
+    [2, 10, 8],
+  ],
+);
+assert.equal(lines[1].remarks, "second line");
+console.log("Optional site/job/remarks issue tests passed");
 await db.close();
 console.log("Recovery tests passed");
 import * as X from "@e965/xlsx";

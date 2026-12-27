@@ -3,7 +3,7 @@ create table profiles(id uuid primary key references auth.users, username text u
 create table directory(id uuid primary key default gen_random_uuid(), kind text not null check(kind in ('Site','Brand','Rack')), name text not null check(trim(name)<>''), client text, location text, active boolean default true not null, unique(kind,name));
 create table products(id uuid primary key default gen_random_uuid(), part text not null check(trim(part)<>''), item text not null check(trim(item)<>''), brand uuid not null references directory, rack uuid references directory, unit text not null check(unit in ('pcs','kg','m','L')), minimum numeric check(minimum>=0), maximum numeric, reorder numeric, details jsonb, active boolean default true, creator uuid default auth.uid(), created timestamptz default now(), updated timestamptz default now());
 create unique index part_key on products(lower(trim(part)));
-create table batches(id uuid primary key, actor uuid not null references profiles, action text not null, created timestamptz default now(), site uuid references directory, job text, filename text);
+create table batches(id uuid primary key, actor uuid not null references profiles, action text not null, created timestamptz default now(), site uuid references directory, site_name text, job text, remarks text, filename text);
 create table originals(product uuid primary key references products,batch uuid references batches, source jsonb not null);
 create table balances(product uuid primary key references products, stock numeric check(stock>=0), d365 numeric, reference date);
 create table requests(id uuid primary key default gen_random_uuid(), product uuid references products, qty numeric not null check(qty>0), received numeric default 0 check(received between 0 and qty), cancelled boolean default false, batch uuid references batches, details jsonb);
@@ -42,7 +42,7 @@ create policy own on proposals for select to authenticated using(exists(select f
 create function post(token uuid, op text, lines jsonb, info jsonb default '{}') returns uuid
 language plpgsql security definer set search_path=public,pg_temp set timezone='Asia/Riyadh' as $$
 declare
-r text:=access_role(); x jsonb; p uuid; s uuid; b uuid; loc uuid; q numeric; oldq numeric; newq numeric; k text; d date; req uuid; orig uuid; a proposals%rowtype; u text; 
+r text:=access_role(); x jsonb; p uuid; s uuid; b uuid; loc uuid; q numeric; oldq numeric; newq numeric; k text; d date; req uuid; orig uuid; a proposals%rowtype; u text; site_text text; job_text text; remarks_text text; 
 begin
 if op not in ('Site','Brand','Rack','Settings','Period','Cancel','Approve','Reject','Propose','Product','Migration','Edit','D365','Request','Receive','Issue') then raise exception 'Unknown action';end if;
 if r is null or op is null or (r<>'admin' and op not in ('Issue','Propose')) then raise exception 'Access denied';end if;
@@ -50,11 +50,17 @@ if coalesce(jsonb_array_length(lines),0) not between 1 and 3000 then raise excep
 -- Serialize workshop writes, including period changes and retries.
 perform pg_advisory_xact_lock(82615);
 if exists(select from batches where id=token and actor=auth.uid() and action=op) then return token;end if;
-if op='Issue' then
-select id into s from directory where kind='Site' and active and name=info->>'site';
-if s is null or coalesce(trim(info->>'job'),'')='' then raise exception 'Active site and job required';end if;
+-- Site name, job ref / SRN# and remarks are optional free text. Empty or
+-- whitespace-only values are stored as null; entered values are stored
+-- exactly as typed in site_name/job/remarks. A matching active site-master
+-- record is linked in site when one exists, but is never required.
+site_text:=case when coalesce(trim(info->>'site'),'')='' then null else info->>'site' end;
+job_text:=case when coalesce(trim(info->>'job'),'')='' then null else info->>'job' end;
+remarks_text:=case when coalesce(trim(info->>'remarks'),'')='' then null else info->>'remarks' end;
+if site_text is not null then
+select id into s from directory where kind='Site' and active and lower(trim(name))=lower(trim(site_text)) limit 1;
 end if;
-insert into batches(id,actor,action,site,job,filename) values(token,auth.uid(),op,s,info->>'job',info->>'filename');
+insert into batches(id,actor,action,site,site_name,job,remarks,filename) values(token,auth.uid(),op,s,site_text,job_text,remarks_text,info->>'filename');
 for x in select value from jsonb_array_elements(lines) loop
 d:=current_date; req:=null; orig:=null; k:=op;
 if op in ('Site','Brand','Rack') then
