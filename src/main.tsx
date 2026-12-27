@@ -161,14 +161,12 @@ function Workspace({ user }) {
         );
         return;
       }
-      if (
-        !me.active ||
-        (sessionStorage.portal && sessionStorage.portal !== me.role)
-      ) {
-        alert("Account disabled or wrong portal");
+      if (!me.active) {
+        M("Account disabled. Ask admin to enable this user.");
         await db.auth.signOut();
         return;
       }
+      sessionStorage.portal = me.role;
       Set({ ...d, me });
       M(failed.length ? "Some data could not load: " + failed.join(" · ") : "");
     } catch (e) {
